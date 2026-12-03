@@ -200,5 +200,5 @@ pub fn run() {
             reorder_cameras
         ])
         .run(tauri::generate_context!())
-        .expect("error while running xcam");
+        .expect("error while running notcam");
 }

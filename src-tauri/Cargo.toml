@@ -1,12 +1,12 @@
 [package]
-name = "xcam"
+name = "notcam"
 version = "1.0.0"
 description = "Lightweight multi-camera viewer"
-authors = ["xcam"]
+authors = ["notcam"]
 edition = "2021"
 
 [lib]
-name = "xcam_lib"
+name = "notcam_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

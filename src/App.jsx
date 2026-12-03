@@ -15,6 +15,7 @@ import DeleteModal from "./components/DeleteModal";
 const LAYOUTS = [
   { id: "auto", label: "Auto" },
   { id: "1x1", label: "1×1" },
+  { id: "2+1", label: "2+1" },
   { id: "2x2", label: "2×2" },
   { id: "3x3", label: "3×3" },
   { id: "4x4", label: "4×4" },
@@ -41,7 +42,7 @@ export default function App() {
       setBaseUrl(url);
       setCameras(list);
     } catch (err) {
-      console.error("Failed to initialize xcam:", err);
+      console.error("Failed to initialize notcam:", err);
     }
   }, []);
 
@@ -100,34 +101,34 @@ export default function App() {
   const liveCount = cameras.filter((c) => statuses[c.id] === "live").length;
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#090b10] text-slate-100 overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[#0B0E0F] text-[#EDEDF0] overflow-hidden">
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-4 border-b border-slate-800/80 bg-[#0d1018]/90 backdrop-blur-md flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 px-4 border-b border-[#2E3238] bg-[#111416] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           {focusedId ? (
             <button
               type="button"
               onClick={() => setFocusedId(null)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#24272C] hover:bg-[#2E3238] border border-[#2E3238] text-xs font-medium text-[#EDEDF0] transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#53C028]" />
               Back to Grid
             </button>
           ) : (
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+              <div className="w-8 h-8 rounded-xl bg-[#0D2A08] border border-[#53C028]/50 flex items-center justify-center text-[#53C028] shadow-[0_0_14px_rgba(83,192,40,0.2)]">
                 <Video className="w-4 h-4" />
               </div>
-              <span className="text-base font-bold tracking-tight text-white">
-                xcam
+              <span className="text-base font-bold tracking-tight text-[#EDEDF0]">
+                not<span className="text-[#53C028]">cam</span>
               </span>
             </div>
           )}
 
           {cameras.length > 0 && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {liveCount}/{cameras.length} Live
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#191B1F] border border-[#2E3238] text-[11px] font-medium text-[#8A9199]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#53C028] shadow-[0_0_6px_rgba(83,192,40,0.9)]" />
+              <span className="text-[#EDEDF0]">{liveCount}</span>/{cameras.length} Live
             </div>
           )}
         </div>
@@ -135,8 +136,8 @@ export default function App() {
         <div className="flex items-center gap-2">
           {/* Grid Layout Switcher */}
           {!focusedId && cameras.length > 0 && (
-            <div className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-[#090b10] border border-slate-800/90">
-              <LayoutGrid className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-1" />
+            <div className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-[#0B0E0F] border border-[#2E3238]">
+              <LayoutGrid className="w-3.5 h-3.5 text-[#474F54] ml-1.5 mr-1" />
               {LAYOUTS.map((l) => (
                 <button
                   key={l.id}
@@ -144,8 +145,8 @@ export default function App() {
                   onClick={() => setLayout(l.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                     layout === l.id
-                      ? "bg-slate-800 text-white"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-[#0D2A08] text-[#53C028] border border-[#53C028]/40"
+                      : "text-[#8A9199] hover:text-[#EDEDF0]"
                   }`}
                 >
                   {l.label}
@@ -159,12 +160,12 @@ export default function App() {
               type="button"
               onClick={() => setGlobalMuted((m) => !m)}
               title={globalMuted ? "Unmute All" : "Mute All"}
-              className="p-2 rounded-xl border border-slate-800 bg-slate-900/70 hover:bg-slate-800 text-slate-300 transition-colors"
+              className="p-2 rounded-xl border border-[#2E3238] bg-[#191B1F] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
             >
               {globalMuted ? (
-                <VolumeX className="w-4 h-4" />
+                <VolumeX className="w-4 h-4 text-[#8A9199]" />
               ) : (
-                <Volume2 className="w-4 h-4 text-sky-400" />
+                <Volume2 className="w-4 h-4 text-[#53C028]" />
               )}
             </button>
           )}
@@ -175,9 +176,9 @@ export default function App() {
               setEditingCamera(null);
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors shadow-lg shadow-sky-500/20"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#53C028] hover:bg-[#62D435] text-[#030F03] text-xs font-bold transition-colors shadow-[0_0_18px_rgba(83,192,40,0.28)]"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             Add Camera
           </button>
         </div>
@@ -187,13 +188,13 @@ export default function App() {
       <main className="flex-1 min-h-0 relative">
         {cameras.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-6 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 mb-4">
+            <div className="w-16 h-16 rounded-2xl bg-[#0D2A08] border border-[#53C028]/40 flex items-center justify-center text-[#53C028] mb-4 shadow-[0_0_28px_rgba(83,192,40,0.2)]">
               <Video className="w-8 h-8" />
             </div>
-            <h1 className="text-lg font-semibold text-white">
+            <h1 className="text-lg font-semibold text-[#EDEDF0]">
               No cameras added yet
             </h1>
-            <p className="mt-1.5 text-sm text-slate-400 max-w-md">
+            <p className="mt-1.5 text-sm text-[#8A9199] max-w-md">
               Add your local or public IP cameras via RTSP, HTTP/MJPEG, or HLS
               to view them smoothly in a multi-camera grid.
             </p>
@@ -203,9 +204,9 @@ export default function App() {
                 setEditingCamera(null);
                 setModalOpen(true);
               }}
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold transition-colors shadow-lg shadow-sky-500/20"
+              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#53C028] hover:bg-[#62D435] text-[#030F03] text-sm font-bold transition-colors shadow-[0_0_24px_rgba(83,192,40,0.3)]"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               Add Your First Camera
             </button>
           </div>

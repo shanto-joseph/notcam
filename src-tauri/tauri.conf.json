@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "xcam",
+  "productName": "notcam",
   "version": "1.0.0",
-  "identifier": "com.xcam.viewer",
+  "identifier": "com.notcam.viewer",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "xcam — Camera Viewer",
+        "title": "notcam — Camera Viewer",
         "width": 1280,
         "height": 800,
         "minWidth": 800,
