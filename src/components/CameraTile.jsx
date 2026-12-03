@@ -157,17 +157,17 @@ export default function CameraTile({
       )}
 
       {/* Top Overlay Bar */}
-      <div className="absolute top-0 inset-x-0 p-2.5 flex items-center justify-between bg-gradient-to-b from-[#0B0E0F]/85 via-[#0B0E0F]/35 to-transparent pointer-events-none">
+      <div className="absolute top-0 inset-x-0 p-2.5 flex items-center justify-end bg-gradient-to-b from-[#0B0E0F]/85 via-[#0B0E0F]/35 to-transparent pointer-events-none">
         <div className="flex items-center gap-2 min-w-0">
-          <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
-          <span className="text-xs font-semibold text-[#EDEDF0] truncate drop-shadow">
-            {camera.name}
-          </span>
           {mode && status === "live" && (
             <span className="px-1.5 py-0.5 rounded bg-[#13240d]/90 border border-[#48aa23]/35 text-[10px] font-semibold text-[#48aa23]">
               {mode}
             </span>
           )}
+          <span className="text-xs font-semibold text-[#EDEDF0] truncate drop-shadow">
+            {camera.name}
+          </span>
+          <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
         </div>
       </div>
 
