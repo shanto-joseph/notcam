@@ -108,7 +108,7 @@ export default function CameraTile({
 
   const statusDot =
     status === "live"
-      ? "bg-[#53C028] shadow-[0_0_8px_rgba(83,192,40,0.9)]"
+      ? "bg-[#48aa23]"
       : status === "connecting"
       ? "bg-[#FBBF24] animate-pulse"
       : status === "disabled"
@@ -118,7 +118,7 @@ export default function CameraTile({
   return (
     <div
       onDoubleClick={() => onToggleFocus(camera.id)}
-      className="group relative w-full h-full rounded-xl overflow-hidden bg-[#111416] border border-[#2E3238] hover:border-[#53C028]/55 hover:shadow-[0_0_24px_rgba(83,192,40,0.12)] transition-all duration-200 flex items-center justify-center select-none"
+      className="group relative w-full h-full rounded-xl overflow-hidden bg-[#111416] border border-[#2E3238] hover:border-[#48aa23]/60 transition-colors duration-200 flex items-center justify-center select-none"
     >
       {/* Video / MJPEG stream */}
       {camera.enabled ? (
@@ -164,7 +164,7 @@ export default function CameraTile({
             {camera.name}
           </span>
           {mode && status === "live" && (
-            <span className="px-1.5 py-0.5 rounded bg-[#0D2A08]/90 border border-[#53C028]/30 text-[10px] font-semibold text-[#53C028]">
+            <span className="px-1.5 py-0.5 rounded bg-[#13240d]/90 border border-[#48aa23]/35 text-[10px] font-semibold text-[#48aa23]">
               {mode}
             </span>
           )}
@@ -186,7 +186,7 @@ export default function CameraTile({
             {effectiveMuted ? (
               <VolumeX className="w-3.5 h-3.5 text-[#8A9199]" />
             ) : (
-              <Volume2 className="w-3.5 h-3.5 text-[#53C028]" />
+              <Volume2 className="w-3.5 h-3.5 text-[#48aa23]" />
             )}
           </button>
 
@@ -246,7 +246,7 @@ export default function CameraTile({
               onEdit(camera);
             }}
             title="Edit Camera"
-            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:border-[#53C028]/50 hover:text-[#53C028] text-[#EDEDF0] transition-colors"
+            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:border-[#48aa23]/50 hover:text-[#48aa23] text-[#EDEDF0] transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -273,7 +273,7 @@ export default function CameraTile({
             className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
           >
             {isFocused ? (
-              <Minimize2 className="w-3.5 h-3.5 text-[#53C028]" />
+              <Minimize2 className="w-3.5 h-3.5 text-[#48aa23]" />
             ) : (
               <Maximize2 className="w-3.5 h-3.5" />
             )}

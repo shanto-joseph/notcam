@@ -97,7 +97,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#2E3238] bg-[#111416]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#0D2A08] border border-[#53C028]/40 flex items-center justify-center text-[#53C028]">
+            <div className="w-8 h-8 rounded-lg bg-[#13240d] border border-[#48aa23]/40 flex items-center justify-center text-[#48aa23]">
               <Video className="w-4 h-4" />
             </div>
             <h2 className="text-base font-semibold text-[#EDEDF0]">
@@ -131,7 +131,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Front Door, Backyard, Office"
               autoFocus
-              className="w-full rounded-xl border border-[#2E3238] bg-[#0B0E0F] px-3.5 py-2.5 text-sm text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028] transition-colors"
+              className="w-full rounded-xl border border-[#2E3238] bg-[#0B0E0F] px-3.5 py-2.5 text-sm text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23] transition-colors"
             />
           </div>
 
@@ -147,7 +147,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
                   onClick={() => setProtocol(p.id)}
                   className={`py-2 px-2 rounded-xl text-xs font-medium border transition-all ${
                     protocol === p.id
-                      ? "bg-[#0D2A08] border-[#53C028]/60 text-[#53C028]"
+                      ? "bg-[#13240d] border-[#48aa23]/60 text-[#48aa23]"
                       : "bg-[#111416] border-[#2E3238] text-[#8A9199] hover:text-[#EDEDF0] hover:bg-[#24272C]"
                   }`}
                 >
@@ -165,7 +165,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
               <button
                 type="button"
                 onClick={() => setShowCredHelper(!showCredHelper)}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#53C028] hover:text-[#62D435] transition-colors"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#48aa23] hover:text-[#52bc2a] transition-colors"
               >
                 <KeyRound className="w-3 h-3" />
                 {showCredHelper ? "Hide Builder" : "URL Builder"}
@@ -176,7 +176,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder={activeProto.placeholder}
-              className="w-full rounded-xl border border-[#2E3238] bg-[#0B0E0F] px-3.5 py-2.5 text-sm font-mono text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028] transition-colors"
+              className="w-full rounded-xl border border-[#2E3238] bg-[#0B0E0F] px-3.5 py-2.5 text-sm font-mono text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23] transition-colors"
             />
             <p className="mt-1.5 text-[11px] text-[#8A9199]">
               Supports local &amp; public URLs, including <code className="text-[#EDEDF0]">@</code> in email usernames.
@@ -191,28 +191,28 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
                   value={credHost}
                   onChange={(e) => setCredHost(e.target.value)}
                   placeholder="IP:Port (e.g. 192.168.0.16:554)"
-                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028]"
+                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23]"
                 />
                 <input
                   type="text"
                   value={credPath}
                   onChange={(e) => setCredPath(e.target.value)}
                   placeholder="Path (e.g. /stream1)"
-                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028]"
+                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23]"
                 />
                 <input
                   type="text"
                   value={credUser}
                   onChange={(e) => setCredUser(e.target.value)}
                   placeholder="Username"
-                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028]"
+                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23]"
                 />
                 <input
                   type="password"
                   value={credPass}
                   onChange={(e) => setCredPass(e.target.value)}
                   placeholder="Password"
-                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028]"
+                  className="rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-2.5 py-1.5 text-xs text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23]"
                 />
               </div>
               <button
@@ -247,7 +247,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
                     value={subUrl}
                     onChange={(e) => setSubUrl(e.target.value)}
                     placeholder="rtsp://.../stream2 (used in multi-cam grid to save CPU)"
-                    className="w-full rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-3 py-2 text-xs font-mono text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#53C028]"
+                    className="w-full rounded-lg border border-[#2E3238] bg-[#0B0E0F] px-3 py-2 text-xs font-mono text-[#EDEDF0] placeholder-[#474F54] focus:outline-none focus:border-[#48aa23]"
                   />
                 </div>
                 <label className="flex items-center justify-between cursor-pointer select-none">
@@ -259,7 +259,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
                     onClick={() => setEnabled((v) => !v)}
                     className={`relative w-9 h-5 rounded-full border transition-colors ${
                       enabled
-                        ? "bg-[#53C028] border-[#53C028]"
+                        ? "bg-[#48aa23] border-[#48aa23]"
                         : "bg-[#24272C] border-[#2E3238]"
                     }`}
                   >
@@ -288,7 +288,7 @@ export default function CameraModal({ isOpen, camera, onClose, onSave }) {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-[#53C028] hover:bg-[#62D435] disabled:opacity-50 text-[#030F03] transition-colors shadow-[0_0_18px_rgba(83,192,40,0.28)]"
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-[#48aa23] hover:bg-[#52bc2a] disabled:opacity-50 text-[#050d03] transition-colors"
             >
               {saving ? "Saving..." : camera ? "Save Changes" : "Add Camera"}
             </button>

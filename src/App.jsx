@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Plus,
-  Video,
   Volume2,
   VolumeX,
   LayoutGrid,
@@ -111,23 +110,25 @@ export default function App() {
               onClick={() => setFocusedId(null)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#24272C] hover:bg-[#2E3238] border border-[#2E3238] text-xs font-medium text-[#EDEDF0] transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#53C028]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#48aa23]" />
               Back to Grid
             </button>
           ) : (
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#0D2A08] border border-[#53C028]/50 flex items-center justify-center text-[#53C028] shadow-[0_0_14px_rgba(83,192,40,0.2)]">
-                <Video className="w-4 h-4" />
-              </div>
+              <img
+                src="/logo.png"
+                alt="notcam"
+                className="w-8 h-8 rounded-lg object-contain"
+              />
               <span className="text-base font-bold tracking-tight text-[#EDEDF0]">
-                not<span className="text-[#53C028]">cam</span>
+                not<span className="text-[#48aa23]">cam</span>
               </span>
             </div>
           )}
 
           {cameras.length > 0 && (
             <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#191B1F] border border-[#2E3238] text-[11px] font-medium text-[#8A9199]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#53C028] shadow-[0_0_6px_rgba(83,192,40,0.9)]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#48aa23]" />
               <span className="text-[#EDEDF0]">{liveCount}</span>/{cameras.length} Live
             </div>
           )}
@@ -145,7 +146,7 @@ export default function App() {
                   onClick={() => setLayout(l.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                     layout === l.id
-                      ? "bg-[#0D2A08] text-[#53C028] border border-[#53C028]/40"
+                      ? "bg-[#13240d] text-[#48aa23] border border-[#48aa23]/40"
                       : "text-[#8A9199] hover:text-[#EDEDF0]"
                   }`}
                 >
@@ -165,7 +166,7 @@ export default function App() {
               {globalMuted ? (
                 <VolumeX className="w-4 h-4 text-[#8A9199]" />
               ) : (
-                <Volume2 className="w-4 h-4 text-[#53C028]" />
+                <Volume2 className="w-4 h-4 text-[#48aa23]" />
               )}
             </button>
           )}
@@ -176,7 +177,7 @@ export default function App() {
               setEditingCamera(null);
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#53C028] hover:bg-[#62D435] text-[#030F03] text-xs font-bold transition-colors shadow-[0_0_18px_rgba(83,192,40,0.28)]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#48aa23] hover:bg-[#52bc2a] text-[#050d03] text-xs font-bold transition-colors"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             Add Camera
@@ -188,9 +189,11 @@ export default function App() {
       <main className="flex-1 min-h-0 relative">
         {cameras.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-6 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-[#0D2A08] border border-[#53C028]/40 flex items-center justify-center text-[#53C028] mb-4 shadow-[0_0_28px_rgba(83,192,40,0.2)]">
-              <Video className="w-8 h-8" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="notcam"
+              className="w-16 h-16 rounded-2xl object-contain mb-4"
+            />
             <h1 className="text-lg font-semibold text-[#EDEDF0]">
               No cameras added yet
             </h1>
@@ -204,7 +207,7 @@ export default function App() {
                 setEditingCamera(null);
                 setModalOpen(true);
               }}
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#53C028] hover:bg-[#62D435] text-[#030F03] text-sm font-bold transition-colors shadow-[0_0_24px_rgba(83,192,40,0.3)]"
+              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#48aa23] hover:bg-[#52bc2a] text-[#050d03] text-sm font-bold transition-colors"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               Add Your First Camera
