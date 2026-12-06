@@ -11,8 +11,40 @@ import {
   ArrowLeft,
   ArrowRight,
   WifiOff,
+  Loader2,
 } from "lucide-react";
 import { connectStream } from "../lib/streamPlayer";
+
+function TileButton({
+  label,
+  onClick,
+  align = "center",
+  className = "hover:bg-[#24272C] text-[#EDEDF0]",
+  children,
+}) {
+  const alignClass =
+    align === "left"
+      ? "left-0"
+      : align === "right"
+      ? "right-0"
+      : "left-1/2 -translate-x-1/2";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`group/btn relative p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] transition-colors ${className}`}
+    >
+      {children}
+      <span
+        className={`pointer-events-none absolute bottom-full ${alignClass} mb-1.5 px-2 py-0.5 rounded bg-[#0B0E0F]/95 border border-[#2E3238] text-[10px] font-medium text-[#EDEDF0] whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity duration-100 shadow-sm`}
+      >
+        {label}
+      </span>
+    </button>
+  );
+}
 
 export default function CameraTile({
   camera,
@@ -33,17 +65,34 @@ export default function CameraTile({
   const [useMjpeg, setUseMjpeg] = useState(false);
   const [localMuted, setLocalMuted] = useState(true);
   const [reconnectTick, setReconnectTick] = useState(0);
+  const [hasFrame, setHasFrame] = useState(false);
+  const [isHidden, setIsHidden] = useState(() => document.hidden);
+  const [snapFlashKey, setSnapFlashKey] = useState(0);
+  const snapTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => setIsHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
 
   const effectiveMuted = globalMuted || localMuted;
-  const streamName =
-    !isFocused && camera.subUrl ? `cam_${camera.id}_sub` : `cam_${camera.id}`;
+  const isSubStream = !isFocused && Boolean(camera.subUrl);
+  const streamName = isSubStream ? `cam_${camera.id}_sub` : `cam_${camera.id}`;
 
   useEffect(() => {
     onStatusChange?.(camera.id, status);
   }, [camera.id, status, onStatusChange]);
 
   useEffect(() => {
-    if (!camera.enabled || !baseUrl) {
+    setHasFrame(false);
+    if (!camera.enabled || !baseUrl || isHidden) {
       setStatus(camera.enabled ? "connecting" : "disabled");
       return;
     }
@@ -67,17 +116,17 @@ export default function CameraTile({
     });
 
     return cleanup;
-  }, [baseUrl, streamName, camera.enabled, useMjpeg, reconnectTick]);
+  }, [baseUrl, streamName, camera.enabled, useMjpeg, reconnectTick, isHidden]);
 
   // Auto-reconnect when offline
   useEffect(() => {
-    if (!camera.enabled || status !== "offline") return;
+    if (!camera.enabled || status !== "offline" || isHidden) return;
     const timer = setTimeout(() => {
       setUseMjpeg(false);
       setReconnectTick((t) => t + 1);
     }, 4000);
     return () => clearTimeout(timer);
-  }, [status, camera.enabled]);
+  }, [status, camera.enabled, isHidden]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -104,6 +153,10 @@ export default function CameraTile({
     link.download = `${camera.name.replace(/[^a-z0-9]/gi, "_")}_${Date.now()}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
+
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    setSnapFlashKey((k) => k + 1);
+    snapTimerRef.current = setTimeout(() => setSnapFlashKey(0), 1100);
   };
 
   const statusDot =
@@ -122,12 +175,18 @@ export default function CameraTile({
     >
       {/* Video / MJPEG stream */}
       {camera.enabled ? (
-        useMjpeg ? (
+        useMjpeg && !isHidden ? (
           <img
             src={`${baseUrl}/api/stream.mjpeg?src=${encodeURIComponent(streamName)}&t=${reconnectTick}`}
             alt={camera.name}
-            onError={() => setStatus("offline")}
-            onLoad={() => setStatus("live")}
+            onError={() => {
+              setHasFrame(false);
+              setStatus("offline");
+            }}
+            onLoad={() => {
+              setStatus("live");
+              setHasFrame(true);
+            }}
             className="w-full h-full object-contain bg-black"
           />
         ) : (
@@ -136,6 +195,8 @@ export default function CameraTile({
             autoPlay
             playsInline
             muted={effectiveMuted}
+            onLoadedData={() => setHasFrame(true)}
+            onPlaying={() => setHasFrame(true)}
             className="w-full h-full object-contain bg-black"
           />
         )
@@ -143,6 +204,35 @@ export default function CameraTile({
         <div className="flex flex-col items-center gap-2 text-[#474F54]">
           <WifiOff className="w-7 h-7" />
           <span className="text-xs text-[#8A9199]">Camera disabled</span>
+        </div>
+      )}
+
+      {/* Snapshot Shutter Flash & Toast */}
+      {snapFlashKey > 0 && (
+        <React.Fragment key={snapFlashKey}>
+          <div
+            className="absolute inset-0 bg-white pointer-events-none"
+            style={{ animation: "snapshot-flash 320ms ease-out forwards" }}
+          />
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0E0F]/85 backdrop-blur-sm border border-[#48aa23]/50 text-xs font-medium text-[#EDEDF0] shadow-lg"
+              style={{ animation: "snapshot-toast 1100ms ease-out forwards" }}
+            >
+              <CameraIcon className="w-3.5 h-3.5 text-[#48aa23]" />
+              <span>Snapshot saved</span>
+            </div>
+          </div>
+        </React.Fragment>
+      )}
+
+      {/* Connecting Overlay */}
+      {camera.enabled && !isHidden && status !== "offline" && !hasFrame && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0B0E0F]/80 gap-2 pointer-events-none">
+          <Loader2 className="w-6 h-6 text-[#48aa23] animate-spin" />
+          <span className="text-xs font-medium text-[#EDEDF0]">
+            Connecting...
+          </span>
         </div>
       )}
 
@@ -156,128 +246,108 @@ export default function CameraTile({
         </div>
       )}
 
-      {/* Top Overlay Bar */}
-      <div className="absolute top-0 inset-x-0 p-2.5 flex items-center justify-end bg-gradient-to-b from-[#0B0E0F]/85 via-[#0B0E0F]/35 to-transparent pointer-events-none">
-        <div className="flex items-center gap-2 min-w-0">
-          {mode && status === "live" && (
-            <span className="px-1.5 py-0.5 rounded bg-[#13240d]/90 border border-[#48aa23]/35 text-[10px] font-semibold text-[#48aa23]">
-              {mode}
-            </span>
-          )}
-          <span className="text-xs font-semibold text-[#EDEDF0] truncate drop-shadow">
+      {/* Top-Right Pill Overlay */}
+      <div className="absolute top-2.5 right-2.5 max-w-[calc(100%-1.25rem)] pointer-events-none">
+        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B0E0F]/80 backdrop-blur-sm border border-[#2E3238]/90">
+          <span className="text-[11px] font-medium text-[#8A9199] shrink-0">
+            {isSubStream ? "Sub" : "Main"}
+          </span>
+          <span className="text-xs font-semibold text-[#EDEDF0] truncate">
             {camera.name}
           </span>
-          <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${statusDot}`} />
         </div>
       </div>
 
       {/* Bottom Hover Controls */}
       <div className="absolute bottom-0 inset-x-0 p-2.5 flex items-center justify-between bg-gradient-to-t from-[#0B0E0F]/90 via-[#0B0E0F]/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150">
         <div className="flex items-center gap-1">
-          <button
-            type="button"
+          <TileButton
+            label={effectiveMuted ? "Unmute" : "Mute"}
+            align="left"
             onClick={(e) => {
               e.stopPropagation();
               setLocalMuted((m) => !m);
             }}
-            title={effectiveMuted ? "Unmute" : "Mute"}
-            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
           >
             {effectiveMuted ? (
               <VolumeX className="w-3.5 h-3.5 text-[#8A9199]" />
             ) : (
               <Volume2 className="w-3.5 h-3.5 text-[#48aa23]" />
             )}
-          </button>
+          </TileButton>
 
           {!useMjpeg && (
-            <button
-              type="button"
-              onClick={handleSnapshot}
-              title="Take Snapshot"
-              className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
-            >
+            <TileButton label="Take Snapshot" onClick={handleSnapshot}>
               <CameraIcon className="w-3.5 h-3.5" />
-            </button>
+            </TileButton>
           )}
 
-          <button
-            type="button"
-            onClick={handleReconnect}
-            title="Reconnect"
-            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
-          >
+          <TileButton label="Reconnect" onClick={handleReconnect}>
             <RefreshCw className="w-3.5 h-3.5" />
-          </button>
+          </TileButton>
         </div>
 
         <div className="flex items-center gap-1">
           {!isFocused && canMoveLeft && (
-            <button
-              type="button"
+            <TileButton
+              label="Move Left"
               onClick={(e) => {
                 e.stopPropagation();
                 onMove(camera.id, -1);
               }}
-              title="Move Left"
-              className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-            </button>
+            </TileButton>
           )}
           {!isFocused && canMoveRight && (
-            <button
-              type="button"
+            <TileButton
+              label="Move Right"
               onClick={(e) => {
                 e.stopPropagation();
                 onMove(camera.id, 1);
               }}
-              title="Move Right"
-              className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
             >
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </TileButton>
           )}
 
-          <button
-            type="button"
+          <TileButton
+            label="Edit Camera"
+            className="hover:border-[#48aa23]/50 hover:text-[#48aa23] text-[#EDEDF0]"
             onClick={(e) => {
               e.stopPropagation();
               onEdit(camera);
             }}
-            title="Edit Camera"
-            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:border-[#48aa23]/50 hover:text-[#48aa23] text-[#EDEDF0] transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" />
-          </button>
+          </TileButton>
 
-          <button
-            type="button"
+          <TileButton
+            label="Delete Camera"
+            className="hover:border-[#F87171]/50 hover:text-[#F87171] text-[#EDEDF0]"
             onClick={(e) => {
               e.stopPropagation();
               onDelete(camera);
             }}
-            title="Delete Camera"
-            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:border-[#F87171]/50 hover:text-[#F87171] text-[#EDEDF0] transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          </TileButton>
 
-          <button
-            type="button"
+          <TileButton
+            label={isFocused ? "Exit Focus" : "Focus Camera"}
+            align="right"
             onClick={(e) => {
               e.stopPropagation();
               onToggleFocus(camera.id);
             }}
-            title={isFocused ? "Exit Focus" : "Focus Camera"}
-            className="p-1.5 rounded-lg bg-[#191B1F]/90 border border-[#2E3238] hover:bg-[#24272C] text-[#EDEDF0] transition-colors"
           >
             {isFocused ? (
               <Minimize2 className="w-3.5 h-3.5 text-[#48aa23]" />
             ) : (
               <Maximize2 className="w-3.5 h-3.5" />
             )}
-          </button>
+          </TileButton>
         </div>
       </div>
     </div>

@@ -18,7 +18,8 @@
         "minWidth": 800,
         "minHeight": 540,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "additionalBrowserArgs": "--disable-background-networking --disable-breakpad --disable-component-update --disable-domain-reliability --disable-features=AutofillServerCommunication,CertificateTransparencyComponentUpdater,MediaRouter,OptimizationHints,Translate --no-pings"
       }
     ],
     "security": {

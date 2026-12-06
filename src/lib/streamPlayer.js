@@ -16,6 +16,8 @@ export function connectStream({
   let pc = null;
   let ws = null;
   let retryTimer = null;
+  let objectUrl = null;
+  let mseQueue = null;
 
   const cleanupCurrent = () => {
     if (pc) {
@@ -36,10 +38,22 @@ export function connectStream({
       } catch {}
       ws = null;
     }
+    if (mseQueue) {
+      mseQueue.length = 0;
+      mseQueue = null;
+    }
+    if (objectUrl) {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {}
+      objectUrl = null;
+    }
     if (videoEl) {
       try {
+        videoEl.pause();
         videoEl.srcObject = null;
         videoEl.removeAttribute("src");
+        videoEl.load();
       } catch {}
     }
   };
@@ -50,7 +64,7 @@ export function connectStream({
 
     try {
       pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+        iceServers: [],
       });
 
       pc.addTransceiver("video", { direction: "recvonly" });
@@ -81,7 +95,7 @@ export function connectStream({
       await pc.setLocalDescription(offer);
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
+      const timeout = setTimeout(() => controller.abort(), 2500);
 
       const res = await fetch(
         `${baseUrl}/api/webrtc?src=${encodeURIComponent(streamName)}`,
@@ -118,11 +132,12 @@ export function connectStream({
     onStatus?.("connecting");
     const wsUrl = baseUrl.replace(/^http/, "ws") + `/api/ws?src=${encodeURIComponent(streamName)}`;
     const ms = new MediaSource();
-    const objectUrl = URL.createObjectURL(ms);
+    objectUrl = URL.createObjectURL(ms);
     videoEl.src = objectUrl;
 
     let sb = null;
     const queue = [];
+    mseQueue = queue;
     let opened = false;
 
     const flush = () => {
