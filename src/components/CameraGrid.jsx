@@ -29,6 +29,9 @@ export default function CameraGrid({
   onDelete,
   onMove,
   onStatusChange,
+  motionEnabled,
+  motionSensitivity,
+  onMotionDetected,
 }) {
   const focusedCam = focusedId ? cameras.find((c) => c.id === focusedId) : null;
 
@@ -48,6 +51,9 @@ export default function CameraGrid({
           onDelete={onDelete}
           onMove={onMove}
           onStatusChange={onStatusChange}
+          motionEnabled={motionEnabled}
+          motionSensitivity={motionSensitivity}
+          onMotionDetected={onMotionDetected}
         />
       </div>
     );
@@ -77,6 +83,9 @@ export default function CameraGrid({
               onDelete={onDelete}
               onMove={onMove}
               onStatusChange={onStatusChange}
+              motionEnabled={motionEnabled}
+              motionSensitivity={motionSensitivity}
+              onMotionDetected={onMotionDetected}
             />
           </div>
         );

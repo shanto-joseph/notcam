@@ -4,9 +4,12 @@ mod url_utils;
 
 use go2rtc::Go2RtcManager;
 use serde::Deserialize;
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Mutex;
 use storage::{Camera, CameraStore};
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
 use url_utils::normalize_stream_url;
 use uuid::Uuid;
 
@@ -160,6 +163,134 @@ fn reorder_cameras(ordered_ids: Vec<String>, state: State<AppState>) -> Result<V
     Ok(cams.clone())
 }
 
+fn sanitize_filename(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('.');
+    if trimmed.is_empty() {
+        "capture.bin".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn resolve_media_dir(app: &AppHandle, kind: &str) -> Result<PathBuf, String> {
+    let base = match kind {
+        "recordings" => app
+            .path()
+            .video_dir()
+            .or_else(|_| app.path().app_data_dir()),
+        _ => app
+            .path()
+            .picture_dir()
+            .or_else(|_| app.path().app_data_dir()),
+    }
+    .map_err(|e| format!("Failed to resolve media directory: {e}"))?;
+
+    let dir = base.join("notcam");
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create media folder: {e}"))?;
+    Ok(dir)
+}
+
+#[tauri::command]
+fn save_snapshot(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    let dir = resolve_media_dir(&app, "snapshots")?;
+    let path = dir.join(sanitize_filename(&filename));
+    fs::write(&path, bytes).map_err(|e| format!("Failed to save snapshot: {e}"))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn save_recording(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    let dir = resolve_media_dir(&app, "recordings")?;
+    let path = dir.join(sanitize_filename(&filename));
+    fs::write(&path, bytes).map_err(|e| format!("Failed to save recording: {e}"))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn open_media_folder(app: AppHandle, kind: String) -> Result<(), String> {
+    let dir = resolve_media_dir(&app, &kind)?;
+    #[cfg(target_os = "windows")]
+    Command::new("explorer")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| format!("Failed to open folder: {e}"))?;
+    #[cfg(target_os = "macos")]
+    Command::new("open")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| format!("Failed to open folder: {e}"))?;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    Command::new("xdg-open")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| format!("Failed to open folder: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn import_cameras(inputs: Vec<CameraInput>, state: State<AppState>) -> Result<Vec<Camera>, String> {
+    if inputs.is_empty() {
+        return Err("No cameras found in import file".to_string());
+    }
+
+    let mut prepared = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        let name = input.name.trim();
+        if name.is_empty() {
+            return Err("Imported camera name cannot be empty".to_string());
+        }
+        normalize_stream_url(&input.url)?;
+        let sub_url = input
+            .sub_url
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if let Some(ref sub) = sub_url {
+            normalize_stream_url(sub)?;
+        }
+        prepared.push((
+            name.to_string(),
+            input.url.trim().to_string(),
+            sub_url,
+            input.protocol.unwrap_or_else(|| "auto".to_string()),
+            input.enabled.unwrap_or(true),
+        ));
+    }
+
+    let mut cams = state
+        .cameras
+        .lock()
+        .map_err(|_| "State lock poisoned".to_string())?;
+
+    let mut next_order = cams.iter().map(|c| c.order).max().map_or(0, |m| m + 1);
+    for (name, url, sub_url, protocol, enabled) in prepared {
+        let camera = Camera {
+            id: Uuid::new_v4().simple().to_string()[..12].to_string(),
+            name,
+            url,
+            sub_url,
+            protocol,
+            enabled,
+            order: next_order,
+        };
+        next_order += 1;
+        state.engine.sync_camera(&camera)?;
+        cams.push(camera);
+    }
+
+    state.store.save(&cams)?;
+    Ok(cams.clone())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -197,7 +328,11 @@ pub fn run() {
             add_camera,
             update_camera,
             delete_camera,
-            reorder_cameras
+            reorder_cameras,
+            save_snapshot,
+            save_recording,
+            open_media_folder,
+            import_cameras
         ])
         .run(tauri::generate_context!())
         .expect("error while running notcam");

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Volume2,
   VolumeX,
@@ -12,8 +13,13 @@ import {
   ArrowRight,
   WifiOff,
   Loader2,
+  Video,
+  Square,
+  Activity,
+  FolderOpen,
 } from "lucide-react";
 import { connectStream } from "../lib/streamPlayer";
+import { createMotionDetector } from "../lib/motionDetector";
 
 function TileButton({
   label,
@@ -58,6 +64,9 @@ export default function CameraTile({
   onDelete,
   onMove,
   onStatusChange,
+  motionEnabled,
+  motionSensitivity,
+  onMotionDetected,
 }) {
   const videoRef = useRef(null);
   const [status, setStatus] = useState(camera.enabled ? "connecting" : "disabled");
@@ -68,13 +77,79 @@ export default function CameraTile({
   const [hasFrame, setHasFrame] = useState(false);
   const [isHidden, setIsHidden] = useState(() => document.hidden);
   const [snapFlashKey, setSnapFlashKey] = useState(0);
+  const [savedToast, setSavedToast] = useState(null); // { key, text, kind }
   const snapTimerRef = useRef(null);
+
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const mediaRecorderRef = useRef(null);
+  const recordChunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
+
+  const [showStats, setShowStats] = useState(false);
+  const [resolution, setResolution] = useState("");
+  const [motionFlash, setMotionFlash] = useState(false);
+  const motionFlashTimerRef = useRef(null);
+  const onMotionRef = useRef(onMotionDetected);
+  onMotionRef.current = onMotionDetected;
 
   useEffect(() => {
     return () => {
       if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+      if (motionFlashTimerRef.current) clearTimeout(motionFlashTimerRef.current);
+      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
     };
   }, []);
+
+  // Motion detection (150ms sampling on 64x36 frame)
+  useEffect(() => {
+    if (
+      !motionEnabled ||
+      !camera.enabled ||
+      isHidden ||
+      !hasFrame ||
+      useMjpeg ||
+      status !== "live"
+    ) {
+      return;
+    }
+
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    return createMotionDetector({
+      videoEl,
+      sensitivity: motionSensitivity,
+      intervalMs: 150,
+      cooldownMs: 10000,
+      onMotion: (event) => {
+        setMotionFlash(true);
+        if (motionFlashTimerRef.current) clearTimeout(motionFlashTimerRef.current);
+        motionFlashTimerRef.current = setTimeout(() => setMotionFlash(false), 1500);
+
+        onMotionRef.current?.({
+          cameraId: camera.id,
+          cameraName: camera.name,
+          ...event,
+        });
+      },
+    });
+  }, [
+    motionEnabled,
+    motionSensitivity,
+    camera.id,
+    camera.name,
+    camera.enabled,
+    isHidden,
+    hasFrame,
+    useMjpeg,
+    status,
+  ]);
 
   useEffect(() => {
     const onVisibilityChange = () => setIsHidden(document.hidden);
@@ -141,6 +216,16 @@ export default function CameraTile({
     setReconnectTick((t) => t + 1);
   };
 
+  const showSavedToast = (text, kind) => {
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    const nextKey = Date.now();
+    setSavedToast({ key: nextKey, text, kind });
+    snapTimerRef.current = setTimeout(() => {
+      setSavedToast(null);
+      setSnapFlashKey(0);
+    }, 2400);
+  };
+
   const handleSnapshot = (e) => {
     e.stopPropagation();
     const video = videoRef.current;
@@ -149,14 +234,96 @@ export default function CameraTile({
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d").drawImage(video, 0, 0);
-    const link = document.createElement("a");
-    link.download = `${camera.name.replace(/[^a-z0-9]/gi, "_")}_${Date.now()}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
 
-    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    const filename = `${camera.name.replace(/[^a-z0-9]/gi, "_")}_${Date.now()}.png`;
     setSnapFlashKey((k) => k + 1);
-    snapTimerRef.current = setTimeout(() => setSnapFlashKey(0), 1100);
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+        await invoke("save_snapshot", { filename, bytes });
+        showSavedToast("Snapshot saved", "snapshots");
+      } catch {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        URL.revokeObjectURL(link.href);
+        showSavedToast("Snapshot saved", "snapshots");
+      }
+    }, "image/png");
+  };
+
+  const handleToggleRecord = (e) => {
+    e.stopPropagation();
+    if (isRecording) {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      return;
+    }
+
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+
+    const stream = video.srcObject || video.captureStream?.();
+    if (!stream) return;
+
+    const mimeCandidates = [
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+    ];
+    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+    try {
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recordChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordChunksRef.current.push(ev.data);
+        }
+      };
+      recorder.onstop = async () => {
+        if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+        setIsRecording(false);
+        setRecordSeconds(0);
+
+        const chunks = recordChunksRef.current;
+        recordChunksRef.current = [];
+        if (chunks.length === 0) return;
+
+        const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+        const filename = `${camera.name.replace(/[^a-z0-9]/gi, "_")}_${Date.now()}.webm`;
+        try {
+          const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+          await invoke("save_recording", { filename, bytes });
+          showSavedToast("Recording saved", "recordings");
+        } catch (err) {
+          console.error("Failed to save recording:", err);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(1000);
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      console.error("MediaRecorder failed:", err);
+    }
+  };
+
+  const formatDuration = (secs) => {
+    const m = String(Math.floor(secs / 60)).padStart(2, "0");
+    const s = String(secs % 60).padStart(2, "0");
+    return `${m}:${s}`;
   };
 
   const statusDot =
@@ -171,7 +338,11 @@ export default function CameraTile({
   return (
     <div
       onDoubleClick={() => onToggleFocus(camera.id)}
-      className="group relative w-full h-full rounded-xl overflow-hidden bg-[#111416] border border-[#2E3238] hover:border-[#48aa23]/60 transition-colors duration-200 flex items-center justify-center select-none"
+      className={`group relative w-full h-full rounded-xl overflow-hidden bg-[#111416] border transition-colors duration-200 flex items-center justify-center select-none ${
+        motionFlash
+          ? "border-[#FBBF24] ring-2 ring-[#FBBF24]/50"
+          : "border-[#2E3238] hover:border-[#48aa23]/60"
+      }`}
     >
       {/* Video / MJPEG stream */}
       {camera.enabled ? (
@@ -195,8 +366,29 @@ export default function CameraTile({
             autoPlay
             playsInline
             muted={effectiveMuted}
-            onLoadedData={() => setHasFrame(true)}
-            onPlaying={() => setHasFrame(true)}
+            onLoadedData={() => {
+              setHasFrame(true);
+              if (videoRef.current?.videoWidth) {
+                setResolution(
+                  `${videoRef.current.videoWidth}×${videoRef.current.videoHeight}`
+                );
+              }
+            }}
+            onPlaying={() => {
+              setHasFrame(true);
+              if (videoRef.current?.videoWidth) {
+                setResolution(
+                  `${videoRef.current.videoWidth}×${videoRef.current.videoHeight}`
+                );
+              }
+            }}
+            onResize={() => {
+              if (videoRef.current?.videoWidth) {
+                setResolution(
+                  `${videoRef.current.videoWidth}×${videoRef.current.videoHeight}`
+                );
+              }
+            }}
             className="w-full h-full object-contain bg-black"
           />
         )
@@ -207,23 +399,37 @@ export default function CameraTile({
         </div>
       )}
 
-      {/* Snapshot Shutter Flash & Toast */}
+      {/* Snapshot Shutter Flash */}
       {snapFlashKey > 0 && (
-        <React.Fragment key={snapFlashKey}>
-          <div
-            className="absolute inset-0 bg-white pointer-events-none"
-            style={{ animation: "snapshot-flash 320ms ease-out forwards" }}
-          />
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0E0F]/85 backdrop-blur-sm border border-[#48aa23]/50 text-xs font-medium text-[#EDEDF0] shadow-lg"
-              style={{ animation: "snapshot-toast 1100ms ease-out forwards" }}
+        <div
+          key={`flash-${snapFlashKey}`}
+          className="absolute inset-0 bg-white pointer-events-none"
+          style={{ animation: "snapshot-flash 320ms ease-out forwards" }}
+        />
+      )}
+
+      {/* Saved Media Toast */}
+      {savedToast && (
+        <div
+          key={savedToast.key}
+          className="absolute inset-0 flex items-center justify-center pointer-events-none"
+        >
+          <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0B0E0F]/90 backdrop-blur-sm border border-[#48aa23]/50 text-xs font-medium text-[#EDEDF0] shadow-lg">
+            <CameraIcon className="w-3.5 h-3.5 text-[#48aa23]" />
+            <span>{savedToast.text}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                invoke("open_media_folder", { kind: savedToast.kind }).catch(() => {});
+              }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#13240d] hover:bg-[#48aa23]/25 border border-[#48aa23]/40 text-[10px] font-semibold text-[#48aa23] transition-colors"
             >
-              <CameraIcon className="w-3.5 h-3.5 text-[#48aa23]" />
-              <span>Snapshot saved</span>
-            </div>
+              <FolderOpen className="w-3 h-3" />
+              Open
+            </button>
           </div>
-        </React.Fragment>
+        </div>
       )}
 
       {/* Connecting Overlay */}
@@ -243,6 +449,23 @@ export default function CameraTile({
           <span className="text-xs font-medium text-[#EDEDF0]">
             Stream offline — reconnecting...
           </span>
+        </div>
+      )}
+
+      {/* Top-Left Recording & Stream Stats Badges */}
+      {(isRecording || (showStats && status === "live")) && (
+        <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5 pointer-events-none">
+          {isRecording && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0B0E0F]/85 border border-[#F87171]/60 text-[11px] font-semibold text-[#F87171]">
+              <span className="w-2 h-2 rounded-full bg-[#F87171] animate-pulse" />
+              <span>REC {formatDuration(recordSeconds)}</span>
+            </div>
+          )}
+          {showStats && status === "live" && (
+            <div className="px-2.5 py-0.5 rounded-full bg-[#0B0E0F]/80 border border-[#2E3238] text-[10px] font-mono text-[#8A9199]">
+              {[resolution, mode || (useMjpeg ? "MJPEG" : "")].filter(Boolean).join(" • ") || "Live"}
+            </div>
+          )}
         </div>
       )}
 
@@ -282,6 +505,39 @@ export default function CameraTile({
               <CameraIcon className="w-3.5 h-3.5" />
             </TileButton>
           )}
+
+          {!useMjpeg && (
+            <TileButton
+              label={isRecording ? "Stop Recording" : "Record Clip"}
+              className={
+                isRecording
+                  ? "border-[#F87171]/60 bg-[#2a1215]/90 text-[#F87171] hover:bg-[#3a181c]"
+                  : "hover:bg-[#24272C] text-[#EDEDF0]"
+              }
+              onClick={handleToggleRecord}
+            >
+              {isRecording ? (
+                <Square className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Video className="w-3.5 h-3.5" />
+              )}
+            </TileButton>
+          )}
+
+          <TileButton
+            label={showStats ? "Hide Stats" : "Stream Stats"}
+            className={
+              showStats
+                ? "border-[#48aa23]/50 text-[#48aa23] hover:bg-[#24272C]"
+                : "hover:bg-[#24272C] text-[#EDEDF0]"
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowStats((s) => !s);
+            }}
+          >
+            <Activity className="w-3.5 h-3.5" />
+          </TileButton>
 
           <TileButton label="Reconnect" onClick={handleReconnect}>
             <RefreshCw className="w-3.5 h-3.5" />
